@@ -1,0 +1,15 @@
+# Development plan
+
+| ID | Title | Status | Dependencies | Spec | ADRs | Evidence | Commit |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| [J-01](J-01.md) | Repository foundation and executable application | Review pending | — | [J-01@1](../jobs/J-01@1.md) | ADR-01…06@1 | [J-01-01](../runs/J-01-01.md) | — |
+| J-02 | Configuration and PostgreSQL connectivity | Draft | J-01 | — | — | — | — |
+| J-03 | MCP server and protocol foundation | Draft | J-01 | — | — | — | — |
+| J-04 | Database and schema discovery | Draft | J-02, J-03 | — | — | — | — |
+| J-05 | Controlled read-only SQL execution | Draft | J-04 | — | — | — | — |
+| J-06 | PostgreSQL data types and structured results | Draft | J-05 | — | — | — | — |
+| J-07 | Access control, policies and operational limits | Draft | J-05 | — | — | — | — |
+| J-08 | Controlled data modification and transactions | Draft | J-07 | — | — | — | — |
+| J-09 | Integration, deployment and operational readiness | Draft | J-08 | — | — | — | — |
+
+Draft jobs are not adopted; do not implement them implicitly.
