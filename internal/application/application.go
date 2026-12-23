@@ -5,9 +5,10 @@
 // cmd/pgmcp merely wires process-level concerns such as signals and exit
 // codes around it.
 //
-// Implements: J-01@1/FR-01, J-01@1/FR-02, J-01@1/FR-03, J-01@1/FR-05, J-01@1/FR-06
+// Implements: J-01@1/FR-01, J-01@1/FR-02, J-01@1/FR-03, J-01@1/FR-05, J-01@1/FR-06,
+// J-02@1/FR-01, J-02@1/FR-10, J-02@1/FR-12
 //
-// Follows: ADR-02@1
+// Follows: ADR-02@1, ADR-09@1, ADR-10@1
 package application
 
 import (
@@ -16,6 +17,10 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"log/slog"
+
+	"tideland.dev/go/pgmcp/internal/config"
+	"tideland.dev/go/pgmcp/internal/postgres"
 )
 
 // version is the application version. It is replaced at build time with
@@ -107,20 +112,26 @@ func ExitCode(err error) int {
 }
 
 // Run executes the application with the given arguments, which exclude the
-// program name. Regular output goes to stdout, usage diagnostics are left
-// to the caller via the returned error and nothing is written to stderr by
-// Run itself. A cancelled ctx makes Run return the context's error. Run
-// owns no resources beyond its own call and starts no goroutines.
+// program name. Regular output goes to stdout and operational logs to
+// stderr; usage and configuration problems are returned as UsageError and
+// are not written by Run. env provides environment variables. A cancelled
+// ctx makes Run return the context's error. Every resource opened by Run
+// is released before it returns.
 //
-// Implements: J-01@1/FR-01, J-01@1/FR-02, J-01@1/FR-03, J-01@1/FR-05, J-01@1/FR-06, J-01@1/NFR-01
+// Implements: J-01@1/FR-01, J-01@1/FR-02, J-01@1/FR-03, J-01@1/FR-05, J-01@1/FR-06, J-01@1/NFR-01,
+// J-02@1/FR-01, J-02@1/FR-03, J-02@1/FR-10, J-02@1/FR-12, J-02@1/FR-13, J-02@1/NFR-01
 //
-// Follows: ADR-02@1
-func Run(ctx context.Context, args []string, stdout io.Writer) error {
+// Satisfies: J-02@1/AC-01, J-02@1/AC-06
+//
+// Follows: ADR-02@1, ADR-08@1, ADR-09@1
+func Run(ctx context.Context, args []string, stdout, stderr io.Writer, env config.Environment) error {
 	fs := flag.NewFlagSet("pgmcp", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	showVersion := fs.Bool("version", false, "print the version and exit")
 	showHelp := fs.Bool("help", false, "print this help and exit")
 	fs.BoolVar(showHelp, "h", false, "print this help and exit")
+	configPath := fs.String("config", "", "configuration file")
+	check := fs.Bool("check", false, "check the configuration and the database connection")
 
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -141,15 +152,83 @@ func Run(ctx context.Context, args []string, stdout io.Writer) error {
 	case *showVersion:
 		_, err := fmt.Fprintf(stdout, "pgmcp %s\n", version)
 		return wrapWrite(err)
-	default:
-		_, err := fmt.Fprintf(stdout, "pgmcp %s: no operations available yet, see --help\n", version)
-		return wrapWrite(err)
 	}
+
+	path := *configPath
+	if path == "" {
+		path = env("PGMCP_CONFIG")
+	}
+	if path == "" {
+		return &UsageError{Err: errors.New("no configuration file: use --config or PGMCP_CONFIG")}
+	}
+	cfg, err := config.Load(path, env)
+	if err != nil {
+		return &UsageError{Err: err}
+	}
+	logger := newLogger(cfg.Log, stderr)
+	logger.Info("configuration loaded", "file", path,
+		"host", cfg.Database.Host, "dbname", cfg.Database.DBName, "user", cfg.Database.User,
+		"sslmode", cfg.Database.SSLMode, "password", cfg.Database.Password)
+
+	if *check {
+		return runCheck(ctx, cfg, logger, stdout)
+	}
+	_, err = fmt.Fprintf(stdout, "pgmcp %s: configuration is valid, no operations available yet, see --help\n", version)
+	return wrapWrite(err)
+}
+
+// runCheck connects to the database, runs the health check, prints a
+// redacted summary and releases the pool.
+//
+// Implements: J-02@1/FR-09, J-02@1/FR-10, J-02@1/FR-11, J-02@1/FR-13, J-02@1/FR-14
+//
+// Satisfies: J-02@1/AC-06
+//
+// Follows: ADR-09@1, ADR-10@1
+func runCheck(ctx context.Context, cfg *config.Config, logger *slog.Logger, stdout io.Writer) error {
+	pool, err := postgres.Open(ctx, cfg)
+	if err != nil {
+		return fmt.Errorf("check: %w", err)
+	}
+	defer pool.Close()
+
+	info, err := pool.Check(ctx)
+	if err != nil {
+		return fmt.Errorf("check: %w", err)
+	}
+	logger.Info("database check succeeded", "version", info.Version)
+	tlsState := "off"
+	if info.TLS {
+		tlsState = "on"
+	}
+	_, err = fmt.Fprintf(stdout, "pgmcp check: ok\nserver: PostgreSQL %s (%d)\ndatabase: %s\nuser: %s\ntls: %s\n",
+		info.Version, info.VersionNum, info.Database, info.User, tlsState)
+	return wrapWrite(err)
+}
+
+// newLogger creates the operational logger writing to w with the level and
+// format of cfg.
+//
+// Implements: J-02@1/FR-12
+//
+// Satisfies: J-02@1/AC-07
+//
+// Follows: ADR-10@1
+func newLogger(cfg config.Log, w io.Writer) *slog.Logger {
+	var level slog.Level
+	if err := level.UnmarshalText([]byte(cfg.Level)); err != nil {
+		level = slog.LevelInfo
+	}
+	opts := &slog.HandlerOptions{Level: level}
+	if cfg.Format == "json" {
+		return slog.New(slog.NewJSONHandler(w, opts))
+	}
+	return slog.New(slog.NewTextHandler(w, opts))
 }
 
 // usageText is the command-line help text.
 //
-// Implements: J-01@1/FR-01
+// Implements: J-01@1/FR-01, J-02@1/FR-01, J-02@1/FR-04, J-02@1/FR-10
 //
 // Follows: ADR-02@1
 const usageText = `Usage: pgmcp [options]
@@ -158,8 +237,13 @@ PgMCP provides controlled access to PostgreSQL through the Model Context
 Protocol.
 
 Options:
-  -h, --help     print this help and exit
-      --version  print the version and exit
+      --config FILE  TOML configuration file (or PGMCP_CONFIG)
+      --check        verify configuration and database connection, then exit
+  -h, --help         print this help and exit
+      --version      print the version and exit
+
+Credentials are never read from options or the configuration file; use
+PGPASSWORD, PGPASSFILE or DATABASE_URL.
 
 Exit codes:
   0  success

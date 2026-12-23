@@ -6,6 +6,12 @@ All notable changes to PgMCP are documented here.
 
 ### Added
 
+- Configuration and PostgreSQL connectivity (J-02): TOML configuration
+  (`--config`, `PGMCP_CONFIG`), strict validation, credentials from the
+  PostgreSQL environment or `DATABASE_URL`, a `pgx/v5` connection pool with
+  TLS, timeouts and read-only sessions, structured logging, and
+  `pgmcp --check`. PostgreSQL 16 or newer is required. ADR-07…10.
+
 - `pgmcp` executable with `--help`, `--version`, defined exit codes and
   signal-aware lifecycle (J-01).
 - Documentation and traceability verification tool

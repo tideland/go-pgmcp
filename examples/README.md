@@ -1,6 +1,13 @@
 # Examples
 
-Run from a source checkout after `make dist`:
+Run from a source checkout after `make dist`. The configuration example
+[pgmcp.toml](pgmcp.toml) uses placeholders only:
+
+```sh
+PGPASSWORD='<password>' dist/pgmcp --config examples/pgmcp.toml --check
+```
+
+Basic invocations:
 
 ```sh
 dist/pgmcp --help

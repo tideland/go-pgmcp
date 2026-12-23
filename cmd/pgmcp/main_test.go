@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -81,5 +82,51 @@ func TestInjectedVersion(t *testing.T) {
 	stdout, _, code := runBinary(t, bin, "--version")
 	if code != 0 || stdout != "pgmcp v9.9.9\n" {
 		t.Errorf("code %d, stdout %q", code, stdout)
+	}
+}
+
+// TestCommandLineConfiguration verifies configuration handling on the
+// built executable: missing configuration, invalid file and an unreachable
+// database with the exit codes of FR-10 and without leaking credentials.
+//
+// Verifies: J-02@1/FR-01, J-02@1/FR-10, J-02@1/FR-11, J-02@1/FR-14, J-02@1/NFR-01, J-02@1/AC-06, J-02@1/AC-08
+func TestCommandLineConfiguration(t *testing.T) {
+	bin := buildBinary(t, "")
+	dir := t.TempDir()
+	good := filepath.Join(dir, "good.toml")
+	bad := filepath.Join(dir, "bad.toml")
+	if err := os.WriteFile(good, []byte("[database]\nhost = \"127.0.0.1\"\nport = 1\ndbname = \"a\"\nsslmode = \"disable\"\nconnect_timeout = \"2s\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(bad, []byte("[database]\nbogus = 1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	run := func(args ...string) (string, string, int) {
+		cmd := exec.Command(bin, args...)
+		cmd.Env = []string{"PGPASSWORD=pw-sentinel"}
+		var stdout, stderr bytes.Buffer
+		cmd.Stdout, cmd.Stderr = &stdout, &stderr
+		code := 0
+		if err := cmd.Run(); err != nil {
+			code = err.(*exec.ExitError).ExitCode()
+		}
+		return stdout.String(), stderr.String(), code
+	}
+
+	if _, stderr, code := run(); code != 2 || !strings.Contains(stderr, "--config") {
+		t.Errorf("no config: code %d, stderr %q", code, stderr)
+	}
+	if _, stderr, code := run("--config", bad); code != 2 || !strings.Contains(stderr, "database.bogus") {
+		t.Errorf("bad config: code %d, stderr %q", code, stderr)
+	}
+	if stdout, _, code := run("--config", good); code != 0 || !strings.Contains(stdout, "configuration is valid") {
+		t.Errorf("valid config: code %d, stdout %q", code, stdout)
+	}
+	if stdout, stderr, code := run("--config", good, "--check"); code != 1 || stdout != "" || strings.Contains(stderr, "pw-sentinel") {
+		t.Errorf("check: code %d, stdout %q, stderr %q", code, stdout, stderr)
+	}
+	if stdout, _, code := run("--version"); code != 0 || !strings.HasPrefix(stdout, "pgmcp ") {
+		t.Errorf("version without configuration: code %d, stdout %q", code, stdout)
 	}
 }

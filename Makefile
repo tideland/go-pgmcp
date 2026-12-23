@@ -1,6 +1,6 @@
 # PgMCP build and verification.
 #
-# Implements: J-01@1/FR-16, J-01@1/FR-19, J-01@1/CON-01
+# Implements: J-01@1/FR-16, J-01@1/FR-19, J-01@1/CON-01, J-02@1/NFR-03
 # Follows: ADR-01@1, ADR-05@1
 
 # The repository must not depend on a surrounding go.work (ADR-01@1).
@@ -12,7 +12,7 @@ LDFLAGS   := -X $(APP_PKG).version=$(VERSION)
 MODULES   := . development/tools/traceability
 PLATFORMS := darwin/amd64 darwin/arm64 linux/amd64 linux/arm64 windows/amd64 windows/arm64
 
-.PHONY: build test race fmt-check vet traceability check dist dist-all clean
+.PHONY: build test race integration fmt-check vet traceability check dist dist-all clean
 
 # Build the executable for the host without version injection.
 build:
@@ -29,6 +29,11 @@ fmt-check:
 
 vet:
 	@for m in $(MODULES); do (cd $$m && go vet ./...) || exit 1; done
+
+# Run tests against a developer-supplied PostgreSQL (PGMCP_TEST_DSN, a
+# postgres:// URL). Not part of check; tests skip when it is unset.
+integration:
+	go test -tags integration -count=1 ./internal/...
 
 # Verify documentation, traceability, coverage, structure and links.
 traceability:

@@ -1,0 +1,26 @@
+# Example pgmcp configuration. Values are placeholders.
+# Credentials are NOT configured here: use PGPASSWORD, PGPASSFILE or
+# DATABASE_URL in the environment.
+
+[log]
+level = "info"        # debug, info, warn, error
+format = "text"       # text, json
+
+[database]
+host = "db.example.org"
+port = 5432
+dbname = "appdb"
+user = "pgmcp_reader"  # use a dedicated read-only role
+sslmode = "verify-full"
+# sslrootcert = "/etc/pgmcp/ca.pem"
+application_name = "pgmcp"
+connect_timeout = "10s"
+
+[pool]
+max_conns = 4
+min_conns = 0
+max_conn_lifetime = "30m"
+
+[limits]
+statement_timeout = "30s"
+idle_in_transaction_session_timeout = "60s"

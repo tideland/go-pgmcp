@@ -3,9 +3,11 @@
 PgMCP (`pgmcp`) will provide AI models and MCP clients with controlled
 access to PostgreSQL databases through the Model Context Protocol.
 
-**Status:** foundation only (job J-01). The executable currently offers
-help and version information; PostgreSQL and MCP functionality follow in
-later jobs (see [the plan](development/plan/README.md)).
+**Status:** foundation, configuration and PostgreSQL connectivity (jobs
+J-01 and J-02). The executable loads a configuration, connects to one
+PostgreSQL 16+ database and verifies the connection (`--check`); MCP
+functionality follows in later jobs (see
+[the plan](development/plan/README.md)).
 
 ## Installation
 
@@ -23,7 +25,13 @@ tar -xzf pgmcp-<version>-<os>-<arch>.tar.gz
 ```sh
 pgmcp --help      # usage and exit codes
 pgmcp --version   # version information
+pgmcp --config pgmcp.toml --check   # validate configuration, test the database
 ```
+
+`pgmcp` needs a TOML configuration file (`--config` or `PGMCP_CONFIG`, see
+[the configuration reference](docs/configuration.md) and
+[examples/pgmcp.toml](examples/pgmcp.toml)). Credentials come from
+`PGPASSWORD`, `PGPASSFILE` or `DATABASE_URL`, never from the file.
 
 Exit codes: `0` success, `1` runtime failure, `2` usage error. See
 [the command-line reference](docs/cli.md) and [examples](examples/README.md).
@@ -35,6 +43,7 @@ Source checkouts are intended for contributors. Requirements: Go 1.27.4,
 
 ```sh
 make check      # gofmt, vet, race tests, documentation and traceability
+make integration  # tests against PostgreSQL, needs PGMCP_TEST_DSN
 make dist       # host binary at dist/pgmcp
 make dist-all   # release archives and SHA256SUMS in dist/
 ```

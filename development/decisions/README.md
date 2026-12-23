@@ -8,6 +8,10 @@
 | [ADR-04@1](ADR-04@1.md) | Source documentation conventions | Accepted | ADR-03 |
 | [ADR-05@1](ADR-05@1.md) | Build, testing and distribution strategy | Accepted | ADR-01 |
 | [ADR-06@1](ADR-06@1.md) | Dependency policy | Accepted | ADR-01 |
+| [ADR-07@1](ADR-07@1.md) | PostgreSQL driver and pooling | Accepted | ADR-06, 09 |
+| [ADR-08@1](ADR-08@1.md) | Configuration format and loading | Accepted | ADR-06, 10 |
+| [ADR-09@1](ADR-09@1.md) | Connection management and server versions | Accepted | ADR-07, 10 |
+| [ADR-10@1](ADR-10@1.md) | Credentials, redaction and logging | Accepted | ADR-08, 09 |
 
 Accepted revisions are immutable; changes create a new revision or a
 superseding ADR. Use [the template](../templates/ADR.md) (to be created in J-01).
