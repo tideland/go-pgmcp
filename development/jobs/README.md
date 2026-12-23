@@ -10,3 +10,4 @@ Material scope changes need a new revision. Planning state is kept in
 | --- | --- | --- |
 | [J-01@1](J-01@1.md) | Repository foundation and executable application | Accepted |
 | [J-02@1](J-02@1.md) | Configuration and PostgreSQL connectivity | Accepted |
+| [J-03@1](J-03@1.md) | MCP server and protocol foundation | Accepted |

@@ -12,6 +12,10 @@
 | [ADR-08@1](ADR-08@1.md) | Configuration format and loading | Accepted | ADR-06, 10 |
 | [ADR-09@1](ADR-09@1.md) | Connection management and server versions | Accepted | ADR-07, 10 |
 | [ADR-10@1](ADR-10@1.md) | Credentials, redaction and logging | Accepted | ADR-08, 09 |
+| [ADR-11@1](ADR-11@1.md) | MCP implementation | Accepted | ADR-06, 12 |
+| [ADR-12@1](ADR-12@1.md) | Protocol versions and transport | Accepted | ADR-11, 14 |
+| [ADR-13@1](ADR-13@1.md) | Tool design and error representation | Accepted | ADR-09, 10, 11 |
+| [ADR-14@1](ADR-14@1.md) | Server lifecycle and package boundaries | Accepted | ADR-02, 09, 11–13 |
 
 Accepted revisions are immutable; changes create a new revision or a
 superseding ADR. Use [the template](../templates/ADR.md) (to be created in J-01).
