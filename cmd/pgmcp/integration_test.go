@@ -104,7 +104,7 @@ func TestIntegrationStdout(t *testing.T) {
 // TestIntegrationClient verifies the built server with the SDK client over
 // a command transport for both protocol generations.
 //
-// Verifies: J-03@1/FR-03, J-03@1/FR-05, J-03@1/FR-06, J-03@1/AC-03, J-03@1/AC-05
+// Verifies: J-03@1/FR-03, J-03@1/FR-05, J-03@1/FR-06, J-03@1/AC-03, J-03@1/AC-05, J-04@1/FR-01, J-04@1/FR-07, J-04@1/AC-01
 func TestIntegrationClient(t *testing.T) {
 	cfg, env := serverEnv(t)
 	bin := buildBinary(t, "")
@@ -121,8 +121,16 @@ func TestIntegrationClient(t *testing.T) {
 			}
 			defer cs.Close()
 			tl, err := cs.ListTools(ctx, nil)
-			if err != nil || len(tl.Tools) != 1 || tl.Tools[0].Name != "server_info" {
+			if err != nil || len(tl.Tools) != 10 {
 				t.Fatalf("tools: %v, %+v", err, tl)
+			}
+			sc, err := cs.CallTool(ctx, &sdk.CallToolParams{Name: "list_schemas", Arguments: map[string]any{"limit": 1}})
+			if err != nil || sc.IsError {
+				t.Fatalf("list_schemas: %v, %+v", err, sc)
+			}
+			rr, err := cs.ReadResource(ctx, &sdk.ReadResourceParams{URI: "pgmcp://schemas"})
+			if err != nil || len(rr.Contents) != 1 || !strings.Contains(rr.Contents[0].Text, `"items"`) {
+				t.Fatalf("resource: %v, %+v", err, rr)
 			}
 			res, err := cs.CallTool(ctx, &sdk.CallToolParams{Name: "server_info"})
 			if err != nil || res.IsError {

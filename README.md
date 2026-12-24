@@ -4,10 +4,12 @@ PgMCP (`pgmcp`) will provide AI models and MCP clients with controlled
 access to PostgreSQL databases through the Model Context Protocol.
 
 **Status:** foundation, configuration, PostgreSQL connectivity and the MCP
-server foundation (jobs J-01 to J-03). The executable connects to one
-PostgreSQL 16+ database and serves MCP over stdio with a single tool,
-`server_info` (see [the MCP description](docs/mcp.md)); database tools
-follow in later jobs (see [the plan](development/plan/README.md)).
+server foundation and read-only discovery (jobs J-01 to J-04). The
+executable connects to one PostgreSQL 16+ database and serves MCP over
+stdio with `server_info`, nine tools and three resources to discover
+schemas, tables, views, columns, indexes, constraints, functions, sequences
+and extensions (see [the MCP description](docs/mcp.md)). It cannot read
+table data or change the database yet; further tools follow in later jobs (see [the plan](development/plan/README.md)).
 
 ## Installation
 

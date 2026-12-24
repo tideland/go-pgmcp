@@ -64,6 +64,13 @@ const (
 	// Follows: ADR-09@1
 	KindTLS Kind = "tls"
 
+	// KindTimeout is a statement that exceeded the configured timeout.
+	//
+	// Implements: J-04@1/FR-10, J-04@1/FR-11
+	//
+	// Follows: ADR-15@1
+	KindTimeout Kind = "timeout"
+
 	// KindVersion is an unsupported server version.
 	//
 	// Implements: J-02@1/FR-14
@@ -142,6 +149,9 @@ func classify(err error, password config.Secret) error {
 // Follows: ADR-09@1
 func kindOf(err error) Kind {
 	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "57014" {
+		return KindTimeout
+	}
 	if errors.As(err, &pgErr) && (strings.HasPrefix(pgErr.Code, "28") || pgErr.Code == "42501") {
 		return KindAuth
 	}
@@ -357,4 +367,42 @@ func check(ctx context.Context, q rowQuerier) (Info, error) {
 		}
 	}
 	return info, nil
+}
+
+// ReadOnly runs fn inside a read-only transaction that is always rolled
+// back. Failures of the driver are returned as classified errors; a
+// cancelled or expired ctx is returned as its context error.
+//
+// Implements: J-04@1/FR-11
+//
+// Satisfies: J-04@1/AC-07
+//
+// Follows: ADR-15@1
+func (p *Pool) ReadOnly(ctx context.Context, fn func(ctx context.Context, tx pgx.Tx) error) error {
+	tx, err := p.pool.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return p.fail(ctx, err)
+	}
+	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
+	if err := fn(ctx, tx); err != nil {
+		return p.fail(ctx, err)
+	}
+	return nil
+}
+
+// fail maps a driver error to a classified error, except for a finished
+// context, whose error is returned as is.
+//
+// Implements: J-04@1/FR-10, J-04@1/FR-11
+//
+// Follows: ADR-09@1, ADR-15@1
+func (p *Pool) fail(ctx context.Context, err error) error {
+	if cerr := ctx.Err(); cerr != nil {
+		return cerr
+	}
+	var pe *Error
+	if errors.As(err, &pe) {
+		return err
+	}
+	return classify(err, p.password)
 }

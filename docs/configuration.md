@@ -26,6 +26,8 @@ Durations are strings such as `"30s"` or `"5m"`.
 | `pool.max_conn_lifetime` | `30m` | maximum connection age |
 | `limits.statement_timeout` | `30s` | applied to every session |
 | `limits.idle_in_transaction_session_timeout` | `60s` | applied to every session |
+| `discovery.default_page_size` | `50` | items per page if a request names no limit; at most `max_page_size` |
+| `discovery.max_page_size` | `200` | largest accepted `limit` of discovery tools; at most 1000 |
 
 `database.sslmode` defaults to `verify-full`, relaxed to `prefer` for Unix
 sockets, `localhost` and loopback addresses.

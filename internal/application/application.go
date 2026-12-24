@@ -20,9 +20,11 @@ import (
 	"io"
 	"log/slog"
 
+	"tideland.dev/go/pgmcp/internal/catalog"
 	"tideland.dev/go/pgmcp/internal/config"
 	"tideland.dev/go/pgmcp/internal/mcp"
 	"tideland.dev/go/pgmcp/internal/postgres"
+	"tideland.dev/go/pgmcp/internal/resources"
 	"tideland.dev/go/pgmcp/internal/tools"
 )
 
@@ -186,11 +188,11 @@ func Run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 // startup returns before any protocol output. The pool is closed on every
 // path.
 //
-// Implements: J-03@1/FR-01, J-03@1/FR-02, J-03@1/FR-09, J-03@1/FR-10, J-03@1/FR-11, J-03@1/NFR-05
+// Implements: J-03@1/FR-01, J-03@1/FR-02, J-03@1/FR-09, J-03@1/FR-10, J-03@1/FR-11, J-03@1/NFR-05, J-04@1/FR-12
 //
 // Satisfies: J-03@1/AC-01, J-03@1/AC-07
 //
-// Follows: ADR-14@1
+// Follows: ADR-14@1, ADR-15@1
 func runServer(ctx context.Context, cfg *config.Config, logger *slog.Logger, stdin io.Reader, stdout io.Writer) error {
 	pool, err := postgres.Open(ctx, cfg)
 	if err != nil {
@@ -207,6 +209,9 @@ func runServer(ctx context.Context, cfg *config.Config, logger *slog.Logger, std
 
 	srv := mcp.New(version, logger)
 	tools.Register(srv, version, provider, classify)
+	cat := catalog.New(pool)
+	tools.RegisterDiscovery(srv, cat, tools.PageOptions{Default: cfg.Discovery.DefaultPageSize, Max: cfg.Discovery.MaxPageSize}, classify)
+	resources.Register(srv, cat, cfg.Discovery.DefaultPageSize)
 	err = srv.RunStdio(ctx, stdin, stdout)
 	switch {
 	case err == nil, errors.Is(err, io.EOF):

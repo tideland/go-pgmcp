@@ -114,6 +114,34 @@ statement_timeout = "-1s"
 	}
 }
 
+// TestDiscoveryPageSizes verifies the defaults, the values and the
+// validation of the discovery page sizes.
+//
+// Verifies: J-04@1/FR-04, J-04@1/FR-14, J-04@1/AC-03
+func TestDiscoveryPageSizes(t *testing.T) {
+	cfg, err := Parse("[database]\ndbname = \"a\"\n", "t.toml", nil)
+	if err != nil || cfg.Discovery.DefaultPageSize != 50 || cfg.Discovery.MaxPageSize != 200 {
+		t.Fatalf("defaults: %+v, %v", cfg, err)
+	}
+	cfg, err = Parse("[database]\ndbname = \"a\"\n[discovery]\ndefault_page_size = 10\nmax_page_size = 500\n", "t.toml", nil)
+	if err != nil || cfg.Discovery.DefaultPageSize != 10 || cfg.Discovery.MaxPageSize != 500 {
+		t.Fatalf("values: %+v, %v", cfg, err)
+	}
+	for _, sec := range []string{
+		"max_page_size = 1001",
+		"max_page_size = 0",
+		"default_page_size = 300",
+		"default_page_size = 0",
+		"colour = 1",
+	} {
+		_, err := Parse("[database]\ndbname = \"a\"\n[discovery]\n"+sec+"\n", "t.toml", nil)
+		var ce *Error
+		if !errors.As(err, &ce) || !strings.Contains(ce.Error(), "discovery.") {
+			t.Errorf("%s: err = %v, want discovery violation", sec, err)
+		}
+	}
+}
+
 // TestParseSyntaxError verifies that parse errors become configuration
 // errors.
 //

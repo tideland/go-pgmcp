@@ -85,7 +85,7 @@ var goodInfo = tools.Info{Version: "16.4", VersionNum: 160004, Database: "app", 
 // TestNegotiation verifies identity and capabilities for both protocol
 // generations.
 //
-// Verifies: J-03@1/FR-03, J-03@1/FR-04, J-03@1/AC-03
+// Verifies: J-03@1/FR-03, J-03@1/FR-04, J-03@1/AC-03, J-04@1/FR-08
 func TestNegotiation(t *testing.T) {
 	for _, proto := range []string{"2026-07-28", "2025-11-25"} {
 		t.Run(proto, func(t *testing.T) {
@@ -95,8 +95,11 @@ func TestNegotiation(t *testing.T) {
 				t.Errorf("server info = %+v", res.ServerInfo)
 			}
 			c := res.Capabilities
-			if c.Tools == nil || c.Resources != nil || c.Prompts != nil || c.Logging != nil || c.Completions != nil {
-				t.Errorf("capabilities = %+v, want tools only", c)
+			if c.Tools == nil || c.Resources == nil || c.Prompts != nil || c.Logging != nil || c.Completions != nil {
+				t.Errorf("capabilities = %+v, want tools and resources only", c)
+			}
+			if c.Tools.ListChanged || c.Resources.ListChanged || c.Resources.Subscribe {
+				t.Errorf("capabilities = %+v, want no listChanged or subscribe", c)
 			}
 		})
 	}

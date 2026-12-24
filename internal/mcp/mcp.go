@@ -34,17 +34,18 @@ type Server struct {
 }
 
 // New creates a server that identifies itself as pgmcp with the given
-// version. The SDK default logging capability is switched off, so only the
-// tools capability is advertised, and only once a tool has been registered. Lifecycle events are logged to logger.
+// version. The SDK default logging capability is switched off; tools and
+// resources are advertised without listChanged and subscribe. Lifecycle
+// events are logged to logger.
 //
-// Implements: J-03@1/FR-04, J-03@1/FR-11
+// Implements: J-03@1/FR-04, J-03@1/FR-11, J-04@1/FR-08
 //
 // Satisfies: J-03@1/AC-03
 //
 // Follows: ADR-11@1, ADR-12@1
 func New(version string, logger *slog.Logger) *Server {
 	s := &Server{
-		sdk:    sdk.NewServer(&sdk.Implementation{Name: Name, Version: version}, &sdk.ServerOptions{Logger: logger, Capabilities: &sdk.ServerCapabilities{}}),
+		sdk:    sdk.NewServer(&sdk.Implementation{Name: Name, Version: version}, &sdk.ServerOptions{Logger: logger, Capabilities: &sdk.ServerCapabilities{Tools: &sdk.ToolCapabilities{}, Resources: &sdk.ResourceCapabilities{}}}),
 		logger: logger,
 	}
 	s.sdk.AddReceivingMiddleware(s.logHandshake)

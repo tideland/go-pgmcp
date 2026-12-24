@@ -113,16 +113,36 @@ type Limits struct {
 	IdleInTransactionTimeout time.Duration
 }
 
+// Discovery holds the page sizes of the discovery tools and resources.
+//
+// Implements: J-04@1/FR-04, J-04@1/FR-14
+//
+// Follows: ADR-17@1
+type Discovery struct {
+	// DefaultPageSize is used when a request names no limit.
+	DefaultPageSize int
+	// MaxPageSize is the largest accepted limit.
+	MaxPageSize int
+}
+
+// maxPageSizeLimit is the largest permitted discovery.max_page_size.
+//
+// Implements: J-04@1/FR-14, J-04@1/NFR-04
+//
+// Follows: ADR-17@1
+const maxPageSizeLimit = 1000
+
 // Config is the complete validated pgmcp configuration.
 //
-// Implements: J-02@1/FR-02, J-02@1/FR-05
+// Implements: J-02@1/FR-02, J-02@1/FR-05, J-04@1/FR-14
 //
-// Follows: ADR-08@1
+// Follows: ADR-08@1, ADR-17@1
 type Config struct {
-	Log      Log
-	Database Database
-	Pool     Pool
-	Limits   Limits
+	Log       Log
+	Database  Database
+	Pool      Pool
+	Limits    Limits
+	Discovery Discovery
 }
 
 // Environment looks up an environment variable; os.Getenv is the
@@ -150,6 +170,7 @@ func defaults() Config {
 			StatementTimeout:         30 * time.Second,
 			IdleInTransactionTimeout: 60 * time.Second,
 		},
+		Discovery: Discovery{DefaultPageSize: 50, MaxPageSize: 200},
 	}
 }
 
@@ -203,7 +224,7 @@ func fromDocument(doc *toml.Document, name string, env Environment) (*Config, er
 		l.add(k, "top-level keys are not supported; use a table")
 	}
 	for _, s := range doc.Sections() {
-		if !slices.Contains([]string{"log", "database", "pool", "limits"}, s) {
+		if !slices.Contains([]string{"log", "database", "pool", "limits", "discovery"}, s) {
 			l.add(s, "unknown table")
 		}
 	}
@@ -234,6 +255,10 @@ func fromDocument(doc *toml.Document, name string, env Environment) (*Config, er
 	if sec := l.section(doc, "limits", "statement_timeout", "idle_in_transaction_session_timeout"); sec != nil {
 		l.duration(sec, "limits", "statement_timeout", &cfg.Limits.StatementTimeout)
 		l.duration(sec, "limits", "idle_in_transaction_session_timeout", &cfg.Limits.IdleInTransactionTimeout)
+	}
+	if sec := l.section(doc, "discovery", "default_page_size", "max_page_size"); sec != nil {
+		l.integer(sec, "discovery", "default_page_size", &cfg.Discovery.DefaultPageSize)
+		l.integer(sec, "discovery", "max_page_size", &cfg.Discovery.MaxPageSize)
 	}
 
 	if raw := env("DATABASE_URL"); raw != "" {
@@ -475,6 +500,12 @@ func (l *loader) validate(cfg *Config) {
 	}
 	if cfg.Limits.IdleInTransactionTimeout <= 0 {
 		l.add("limits.idle_in_transaction_session_timeout", "must be positive")
+	}
+	if cfg.Discovery.MaxPageSize < 1 || cfg.Discovery.MaxPageSize > maxPageSizeLimit {
+		l.add("discovery.max_page_size", "must be between 1 and %d", maxPageSizeLimit)
+	}
+	if cfg.Discovery.DefaultPageSize < 1 || cfg.Discovery.DefaultPageSize > cfg.Discovery.MaxPageSize {
+		l.add("discovery.default_page_size", "must be between 1 and max_page_size")
 	}
 }
 
