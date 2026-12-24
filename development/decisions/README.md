@@ -16,6 +16,10 @@
 | [ADR-12@1](ADR-12@1.md) | Protocol versions and transport | Accepted | ADR-11, 14 |
 | [ADR-13@1](ADR-13@1.md) | Tool design and error representation | Accepted | ADR-09, 10, 11 |
 | [ADR-14@1](ADR-14@1.md) | Server lifecycle and package boundaries | Accepted | ADR-02, 09, 11–13 |
+| [ADR-15@1](ADR-15@1.md) | Catalog access and visibility | Accepted | ADR-09, 14 |
+| [ADR-16@1](ADR-16@1.md) | Discovery tool set and result shapes | Accepted | ADR-13, 15 |
+| [ADR-17@1](ADR-17@1.md) | Pagination | Accepted | ADR-15, 16 |
+| [ADR-18@1](ADR-18@1.md) | Resources | Accepted | ADR-12, 15, 16 |
 
 Accepted revisions are immutable; changes create a new revision or a
 superseding ADR. Use [the template](../templates/ADR.md) (to be created in J-01).
