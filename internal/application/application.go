@@ -6,9 +6,10 @@
 // codes around it.
 //
 // Implements: J-01@1/FR-01, J-01@1/FR-02, J-01@1/FR-03, J-01@1/FR-05, J-01@1/FR-06,
-// J-02@1/FR-01, J-02@1/FR-10, J-02@1/FR-12
+// J-02@1/FR-01, J-02@1/FR-10, J-02@1/FR-12,
+// J-03@1/FR-01, J-03@1/FR-02, J-03@1/FR-09, J-03@1/FR-10, J-03@1/FR-12
 //
-// Follows: ADR-02@1, ADR-09@1, ADR-10@1
+// Follows: ADR-02@1, ADR-09@1, ADR-10@1, ADR-14@1
 package application
 
 import (
@@ -20,7 +21,9 @@ import (
 	"log/slog"
 
 	"tideland.dev/go/pgmcp/internal/config"
+	"tideland.dev/go/pgmcp/internal/mcp"
 	"tideland.dev/go/pgmcp/internal/postgres"
+	"tideland.dev/go/pgmcp/internal/tools"
 )
 
 // version is the application version. It is replaced at build time with
@@ -112,19 +115,21 @@ func ExitCode(err error) int {
 }
 
 // Run executes the application with the given arguments, which exclude the
-// program name. Regular output goes to stdout and operational logs to
-// stderr; usage and configuration problems are returned as UsageError and
+// program name. In server mode stdin carries the protocol requests and
+// stdout only protocol responses. Otherwise regular output goes to stdout.
+// Operational logs go to stderr; usage and configuration problems are returned as UsageError and
 // are not written by Run. env provides environment variables. A cancelled
 // ctx makes Run return the context's error. Every resource opened by Run
 // is released before it returns.
 //
 // Implements: J-01@1/FR-01, J-01@1/FR-02, J-01@1/FR-03, J-01@1/FR-05, J-01@1/FR-06, J-01@1/NFR-01,
-// J-02@1/FR-01, J-02@1/FR-03, J-02@1/FR-10, J-02@1/FR-12, J-02@1/FR-13, J-02@1/NFR-01
+// J-02@1/FR-01, J-02@1/FR-03, J-02@1/FR-10, J-02@1/FR-12, J-02@1/FR-13, J-02@1/NFR-01,
+// J-03@1/FR-01, J-03@1/FR-02, J-03@1/FR-12
 //
-// Satisfies: J-02@1/AC-01, J-02@1/AC-06
+// Satisfies: J-02@1/AC-01, J-02@1/AC-06, J-03@1/AC-01
 //
-// Follows: ADR-02@1, ADR-08@1, ADR-09@1
-func Run(ctx context.Context, args []string, stdout, stderr io.Writer, env config.Environment) error {
+// Follows: ADR-02@1, ADR-08@1, ADR-09@1, ADR-14@1
+func Run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer, env config.Environment) error {
 	fs := flag.NewFlagSet("pgmcp", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	showVersion := fs.Bool("version", false, "print the version and exit")
@@ -173,8 +178,87 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, env confi
 	if *check {
 		return runCheck(ctx, cfg, logger, stdout)
 	}
-	_, err = fmt.Fprintf(stdout, "pgmcp %s: configuration is valid, no operations available yet, see --help\n", version)
-	return wrapWrite(err)
+	return runServer(ctx, cfg, logger, stdin, stdout)
+}
+
+// runServer opens the pool, runs the health check and serves MCP over
+// stdin and stdout until the input ends or ctx is cancelled. A failed
+// startup returns before any protocol output. The pool is closed on every
+// path.
+//
+// Implements: J-03@1/FR-01, J-03@1/FR-02, J-03@1/FR-09, J-03@1/FR-10, J-03@1/FR-11, J-03@1/NFR-05
+//
+// Satisfies: J-03@1/AC-01, J-03@1/AC-07
+//
+// Follows: ADR-14@1
+func runServer(ctx context.Context, cfg *config.Config, logger *slog.Logger, stdin io.Reader, stdout io.Writer) error {
+	pool, err := postgres.Open(ctx, cfg)
+	if err != nil {
+		return fmt.Errorf("start: %w", err)
+	}
+	defer pool.Close()
+
+	provider := poolHealth{pool}
+	info, err := provider.Health(ctx)
+	if err != nil {
+		return fmt.Errorf("start: %w", err)
+	}
+	logger.Info("server starting", "version", version, "postgresql", info.Version, "transport", "stdio")
+
+	srv := mcp.New(version, logger)
+	tools.Register(srv, version, provider, classify)
+	err = srv.RunStdio(ctx, stdin, stdout)
+	switch {
+	case err == nil, errors.Is(err, io.EOF):
+		logger.Info("server stopping", "reason", "input closed")
+		return nil
+	case ctx.Err() != nil:
+		logger.Info("server stopping", "reason", "signal")
+		return nil
+	default:
+		return fmt.Errorf("serve: %w", err)
+	}
+}
+
+// poolHealth adapts the PostgreSQL pool to the tools.Health interface.
+//
+// Implements: J-03@1/FR-06, J-03@1/FR-10
+//
+// Follows: ADR-14@1
+type poolHealth struct {
+	pool *postgres.Pool
+}
+
+// Health runs the pool health check.
+//
+// Implements: J-03@1/FR-06, J-03@1/FR-10
+//
+// Follows: ADR-14@1
+func (h poolHealth) Health(ctx context.Context) (tools.Info, error) {
+	info, err := h.pool.Check(ctx)
+	if err != nil {
+		return tools.Info{}, err
+	}
+	return tools.Info{
+		Version:    info.Version,
+		VersionNum: info.VersionNum,
+		Database:   info.Database,
+		User:       info.User,
+		TLS:        info.TLS,
+	}, nil
+}
+
+// classify names the failure class of a PostgreSQL error.
+//
+// Implements: J-03@1/FR-08
+//
+// Follows: ADR-13@1
+func classify(err error) string {
+	var pgErr *postgres.Error
+	if errors.As(err, &pgErr) {
+		return string(pgErr.Kind)
+	}
+	return ""
 }
 
 // runCheck connects to the database, runs the health check, prints a
@@ -228,16 +312,21 @@ func newLogger(cfg config.Log, w io.Writer) *slog.Logger {
 
 // usageText is the command-line help text.
 //
-// Implements: J-01@1/FR-01, J-02@1/FR-01, J-02@1/FR-04, J-02@1/FR-10
+// Implements: J-01@1/FR-01, J-02@1/FR-01, J-02@1/FR-04, J-02@1/FR-10, J-03@1/FR-12
 //
-// Follows: ADR-02@1
+// Follows: ADR-02@1, ADR-14@1
 const usageText = `Usage: pgmcp [options]
 
 PgMCP provides controlled access to PostgreSQL through the Model Context
 Protocol.
 
+With --config (or PGMCP_CONFIG) pgmcp connects to the database and serves
+MCP over standard input and output until input is closed or it receives
+SIGINT or SIGTERM. In this mode standard output carries protocol messages
+only; logs go to standard error.
+
 Options:
-      --config FILE  TOML configuration file (or PGMCP_CONFIG)
+      --config FILE  TOML configuration file (or PGMCP_CONFIG); starts the server
       --check        verify configuration and database connection, then exit
   -h, --help         print this help and exit
       --version      print the version and exit

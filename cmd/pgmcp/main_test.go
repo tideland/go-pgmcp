@@ -88,8 +88,9 @@ func TestInjectedVersion(t *testing.T) {
 // TestCommandLineConfiguration verifies configuration handling on the
 // built executable: missing configuration, invalid file and an unreachable
 // database with the exit codes of FR-10 and without leaking credentials.
+// A failed server start must not write to standard output.
 //
-// Verifies: J-02@1/FR-01, J-02@1/FR-10, J-02@1/FR-11, J-02@1/FR-14, J-02@1/NFR-01, J-02@1/AC-06, J-02@1/AC-08
+// Verifies: J-02@1/FR-01, J-02@1/FR-10, J-02@1/FR-11, J-02@1/FR-14, J-02@1/NFR-01, J-02@1/AC-06, J-02@1/AC-08, J-03@1/FR-01, J-03@1/AC-01
 func TestCommandLineConfiguration(t *testing.T) {
 	bin := buildBinary(t, "")
 	dir := t.TempDir()
@@ -120,8 +121,8 @@ func TestCommandLineConfiguration(t *testing.T) {
 	if _, stderr, code := run("--config", bad); code != 2 || !strings.Contains(stderr, "database.bogus") {
 		t.Errorf("bad config: code %d, stderr %q", code, stderr)
 	}
-	if stdout, _, code := run("--config", good); code != 0 || !strings.Contains(stdout, "configuration is valid") {
-		t.Errorf("valid config: code %d, stdout %q", code, stdout)
+	if stdout, stderr, code := run("--config", good); code != 1 || stdout != "" || strings.Contains(stderr, "pw-sentinel") {
+		t.Errorf("server start with unreachable database: code %d, stdout %q, stderr %q", code, stdout, stderr)
 	}
 	if stdout, stderr, code := run("--config", good, "--check"); code != 1 || stdout != "" || strings.Contains(stderr, "pw-sentinel") {
 		t.Errorf("check: code %d, stdout %q, stderr %q", code, stdout, stderr)

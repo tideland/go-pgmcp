@@ -31,7 +31,7 @@ import (
 // Follows: ADR-02@1
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	err := application.Run(ctx, os.Args[1:], os.Stdout, os.Stderr, os.Getenv)
+	err := application.Run(ctx, os.Args[1:], os.Stdin, os.Stdout, os.Stderr, os.Getenv)
 	stop()
 
 	if err != nil {

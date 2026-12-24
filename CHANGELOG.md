@@ -6,6 +6,11 @@ All notable changes to PgMCP are documented here.
 
 ### Added
 
+- MCP server foundation (J-03): `pgmcp --config FILE` serves MCP over stdio
+  using the official Go SDK, negotiating protocol versions 2026-07-28 down
+  to 2024-11-05, advertising only the `tools` capability and offering the
+  read-only tool `server_info`. Standard output carries protocol messages
+  only. ADR-11…14.
 - Configuration and PostgreSQL connectivity (J-02): TOML configuration
   (`--config`, `PGMCP_CONFIG`), strict validation, credentials from the
   PostgreSQL environment or `DATABASE_URL`, a `pgx/v5` connection pool with

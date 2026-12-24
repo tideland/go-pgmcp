@@ -33,7 +33,7 @@ vet:
 # Run tests against a developer-supplied PostgreSQL (PGMCP_TEST_DSN, a
 # postgres:// URL). Not part of check; tests skip when it is unset.
 integration:
-	go test -tags integration -count=1 ./internal/...
+	go test -tags integration -count=1 ./internal/... ./cmd/...
 
 # Verify documentation, traceability, coverage, structure and links.
 traceability:

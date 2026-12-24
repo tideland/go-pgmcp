@@ -4,7 +4,7 @@
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [J-01](J-01.md) | Repository foundation and executable application | Review pending | — | [J-01@1](../jobs/J-01@1.md) | ADR-01…06@1 | [J-01-01](../runs/J-01-01.md) | — |
 | [J-02](J-02.md) | Configuration and PostgreSQL connectivity | Accepted | J-01 | [J-02@1](../jobs/J-02@1.md) | ADR-07…10@1 | [J-02-01](../runs/J-02-01.md) | — |
-| [J-03](J-03.md) | MCP server and protocol foundation | In progress | J-01, J-02 | [J-03@1](../jobs/J-03@1.md) | ADR-11…14@1 | — | — |
+| [J-03](J-03.md) | MCP server and protocol foundation | Review pending | J-01, J-02 | [J-03@1](../jobs/J-03@1.md) | ADR-11…14@1 | — | — |
 | J-04 | Database and schema discovery | Draft | J-02, J-03 | — | — | — | — |
 | J-05 | Controlled read-only SQL execution | Draft | J-04 | — | — | — | — |
 | J-06 | PostgreSQL data types and structured results | Draft | J-05 | — | — | — | — |

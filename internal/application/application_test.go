@@ -77,7 +77,7 @@ func TestRun(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var out bytes.Buffer
-			err := Run(context.Background(), tt.args, &out, io.Discard, noEnv)
+			err := Run(context.Background(), tt.args, strings.NewReader(""), &out, io.Discard, noEnv)
 			if got := ExitCode(err); got != tt.wantCode {
 				t.Fatalf("exit code = %d, want %d (err %v)", got, tt.wantCode, err)
 			}
@@ -98,7 +98,7 @@ func TestRun(t *testing.T) {
 func TestRunCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	err := Run(ctx, nil, &bytes.Buffer{}, io.Discard, noEnv)
+	err := Run(ctx, nil, strings.NewReader(""), &bytes.Buffer{}, io.Discard, noEnv)
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("err = %v, want context.Canceled", err)
 	}
@@ -112,7 +112,7 @@ func TestRunCancelled(t *testing.T) {
 //
 // Verifies: J-01@1/FR-06, J-01@1/AC-04
 func TestRunWriteFailure(t *testing.T) {
-	err := Run(context.Background(), []string{"--version"}, failWriter{}, io.Discard, noEnv)
+	err := Run(context.Background(), []string{"--version"}, strings.NewReader(""), failWriter{}, io.Discard, noEnv)
 	if err == nil || ExitCode(err) != ExitFailure {
 		t.Fatalf("err = %v, want runtime failure", err)
 	}
@@ -142,10 +142,10 @@ func TestRunConfiguration(t *testing.T) {
 	envOf := func(m map[string]string) config.Environment { return func(k string) string { return m[k] } }
 
 	var out, logs bytes.Buffer
-	err := Run(context.Background(), []string{"--config", good}, &out, &logs, envOf(map[string]string{
+	err := Run(context.Background(), []string{"--config", good}, strings.NewReader(""), &out, &logs, envOf(map[string]string{
 		"PGMCP_CONFIG": bad, "PGPASSWORD": "pw-sentinel",
 	}))
-	if err != nil || !strings.Contains(out.String(), "configuration is valid") {
+	if !errors.Is(err, &postgres.Error{Kind: postgres.KindConnect}) || out.Len() != 0 {
 		t.Fatalf("option must win over PGMCP_CONFIG: %v, %q", err, out.String())
 	}
 	if !strings.Contains(logs.String(), "configuration loaded") {
@@ -155,12 +155,12 @@ func TestRunConfiguration(t *testing.T) {
 		t.Errorf("logs leak the password: %q", logs.String())
 	}
 
-	err = Run(context.Background(), nil, &out, io.Discard, envOf(map[string]string{"PGMCP_CONFIG": bad}))
+	err = Run(context.Background(), nil, strings.NewReader(""), &out, io.Discard, envOf(map[string]string{"PGMCP_CONFIG": bad}))
 	var ce *config.Error
 	if ExitCode(err) != ExitUsage || !errors.As(err, &ce) {
 		t.Errorf("invalid configuration: %v (code %d)", err, ExitCode(err))
 	}
-	err = Run(context.Background(), []string{"--check"}, &out, io.Discard, noEnv)
+	err = Run(context.Background(), []string{"--check"}, strings.NewReader(""), &out, io.Discard, noEnv)
 	if ExitCode(err) != ExitUsage {
 		t.Errorf("--check without configuration: %v", err)
 	}
@@ -179,7 +179,7 @@ func TestRunCheckFailure(t *testing.T) {
 		return ""
 	}
 	var out, logs bytes.Buffer
-	err := Run(context.Background(), []string{"--config", path, "--check"}, &out, &logs, env)
+	err := Run(context.Background(), []string{"--config", path, "--check"}, strings.NewReader(""), &out, &logs, env)
 	if ExitCode(err) != ExitFailure || !errors.Is(err, &postgres.Error{Kind: postgres.KindConnect}) {
 		t.Fatalf("err = %v (code %d), want connect failure", err, ExitCode(err))
 	}

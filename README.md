@@ -3,11 +3,11 @@
 PgMCP (`pgmcp`) will provide AI models and MCP clients with controlled
 access to PostgreSQL databases through the Model Context Protocol.
 
-**Status:** foundation, configuration and PostgreSQL connectivity (jobs
-J-01 and J-02). The executable loads a configuration, connects to one
-PostgreSQL 16+ database and verifies the connection (`--check`); MCP
-functionality follows in later jobs (see
-[the plan](development/plan/README.md)).
+**Status:** foundation, configuration, PostgreSQL connectivity and the MCP
+server foundation (jobs J-01 to J-03). The executable connects to one
+PostgreSQL 16+ database and serves MCP over stdio with a single tool,
+`server_info` (see [the MCP description](docs/mcp.md)); database tools
+follow in later jobs (see [the plan](development/plan/README.md)).
 
 ## Installation
 
@@ -26,6 +26,7 @@ tar -xzf pgmcp-<version>-<os>-<arch>.tar.gz
 pgmcp --help      # usage and exit codes
 pgmcp --version   # version information
 pgmcp --config pgmcp.toml --check   # validate configuration, test the database
+pgmcp --config pgmcp.toml           # serve MCP over stdin/stdout
 ```
 
 `pgmcp` needs a TOML configuration file (`--config` or `PGMCP_CONFIG`, see
